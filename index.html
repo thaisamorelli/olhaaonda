@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Olha a Onda</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#F4A261',
+            alert: '#E76F51',
+            background: '#FDFBF7',
+            surface: '#FFFFFF',
+            deep: '#264653',
+            muted: '#8AB1C6',
+            accent: '#2A9D8F',
+          },
+          fontFamily: {
+            heading: ['Nunito', 'sans-serif'],
+            body: ['Quicksand', 'sans-serif'],
+          },
+          borderRadius: {
+            card: '24px',
+            button: '100px',
+          },
+          boxShadow: {
+            soft: '0 8px 16px rgba(38, 70, 83, 0.08)',
+            lifted: '0 12px 24px rgba(38, 70, 83, 0.12)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Quicksand', sans-serif; background: #FDFBF7; }
+
+    /* Screen transitions */
+    .screen { display: none; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+    .screen.active { display: flex; }
+
+    /* Animations */
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.7; }
+    }
+    @keyframes slide-up {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spring-in {
+      0% { transform: translateY(100%); }
+      60% { transform: translateY(-4%); }
+      100% { transform: translateY(0); }
+    }
+    .animate-slide-up { animation: slide-up 0.3s ease-out; }
+    .animate-fade-in { animation: fade-in 0.3s ease-out; }
+    .animate-spring { animation: spring-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+    /* Illustration scene */
+    .scene-card {
+      position: relative;
+      overflow: hidden;
+    }
+    @keyframes wave-drift {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(-8px); }
+    }
+    @keyframes wave-drift-2 {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(6px); }
+    }
+    @keyframes bob {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-4px) rotate(2deg); }
+    }
+    @keyframes bird-fly {
+      0% { transform: translate(0,0); }
+      50% { transform: translate(20px,-8px); }
+      100% { transform: translate(40px, 0); }
+    }
+    .wave-anim-1 { animation: wave-drift 4s ease-in-out infinite; }
+    .wave-anim-2 { animation: wave-drift-2 5s ease-in-out infinite 0.5s; }
+    .surfer-bob { animation: bob 3s ease-in-out infinite; }
+    .bird-anim { animation: bird-fly 6s ease-in-out infinite; }
+
+    /* Card flip */
+    .metric-card { perspective: 800px; }
+    .metric-card-inner {
+      transition: transform 0.3s ease-in-out;
+      transform-style: preserve-3d;
+      position: relative;
+    }
+    .metric-card.flipped .metric-card-inner { transform: rotateY(180deg); }
+    .metric-card-front, .metric-card-back {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .metric-card-back {
+      transform: rotateY(180deg);
+      position: absolute;
+      inset: 0;
+    }
+
+    /* Snap scroll */
+    .snap-x { scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+    .snap-x > * { scroll-snap-align: start; }
+
+    /* Bottom sheet overlay */
+    .overlay {
+      background: rgba(38, 70, 83, 0.3);
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .overlay.active { opacity: 1; pointer-events: all; }
+
+    /* Swipe delete */
+    .swipe-container { overflow: hidden; position: relative; }
+    .swipe-content {
+      transition: transform 0.2s ease-out;
+      position: relative;
+      z-index: 2;
+    }
+    .swipe-action {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      z-index: 1;
+    }
+
+    /* Scrollbar hide */
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Comparison bar */
+    .compare-bar { transition: width 0.8s ease-out; }
+
+    /* Hero image overlay */
+    .hero-gradient {
+      background: linear-gradient(to top, rgba(253,251,247,1) 0%, rgba(253,251,247,0) 100%);
+    }
+  </style>
+</head>
+<body class="bg-background text-deep max-w-[430px] mx-auto relative overflow-x-hidden">
+
+  <!-- ==================== SCREEN 1: DASHBOARD ==================== -->
+  <div id="screen-dashboard" class="screen active">
+    <!-- Top bar -->
+    <div class="px-6 pt-5 pb-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <path d="M4 18c2-4 5-6 10-6s8 4 10 6" stroke="#264653" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M2 22c3-5 7-8 12-8s9 3 12 8" stroke="#8AB1C6" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span class="font-heading font-extrabold text-lg text-deep">Olha a Onda</span>
+      </div>
+      <button onclick="showScreen('screen-saved')" class="w-10 h-10 rounded-full bg-surface shadow-soft flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2.5" stroke-linecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+      </button>
+    </div>
+
+    <!-- Spot & Date selectors -->
+    <div class="px-6 flex gap-2 mb-4">
+      <button onclick="openBottomSheet('spot-picker')" class="flex-1 h-11 bg-surface shadow-soft rounded-button px-4 flex items-center gap-2 text-sm font-body font-semibold text-deep">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4A261" stroke-width="2.5" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span id="selected-spot-name">Praia do Rosa</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="3" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button onclick="openBottomSheet('date-picker')" class="h-11 bg-surface shadow-soft rounded-button px-4 flex items-center gap-2 text-sm font-body font-semibold text-deep">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span id="selected-date-label">Hoje</span>
+      </button>
+      <button onclick="showScreen('screen-compare')" class="h-11 w-11 bg-accent/10 rounded-full flex items-center justify-center shrink-0" title="Comparar datas">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2.5" stroke-linecap="round"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
+      </button>
+    </div>
+
+    <!-- Hero Illustration -->
+    <div class="px-6 animate-fade-in flex flex-col items-center">
+      <div class="scene-card" style="width: 240px !important; height: 240px !important; border-radius: 50% !important; overflow: hidden; border: 6px solid #FFFFFF; box-shadow: 0 12px 24px rgba(38, 70, 83, 0.12), 0 0 0 3px rgba(42, 157, 143, 0.15); flex-shrink: 0;">
+        <img id="hero-illustration" src="img/intermediate.svg" alt="Condições do surf" style="width: 100%; height: 100%; object-fit: cover; object-position: center 65%;" />
+      </div>
+
+      <!-- Condition label below illustration -->
+      <div class="flex items-center justify-center gap-3 mt-4 mb-2">
+        <div id="condition-pill" class="px-5 py-2.5 rounded-button flex items-center gap-2" style="background: rgba(244,162,97,0.15);">
+          <svg id="condition-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4A261" stroke-width="2.5" stroke-linecap="round">
+            <path d="M2 12c2-3 4-4 6-4s4 2 6 4 4 4 6 4"/>
+            <path d="M2 18c2-3 4-4 6-4s4 2 6 4 4 4 6 4"/>
+          </svg>
+          <span id="condition-label" class="font-heading font-bold text-sm" style="color: #F4A261;">Bom para Intermediários</span>
+        </div>
+      </div>
+      <p class="text-center text-muted font-body text-xs mb-3">Ondas na altura do peito com vento terral — sessão divertida!</p>
+    </div>
+
+    <!-- Metrics Grid -->
+    <div class="px-6 pb-4 grid grid-cols-2 gap-4 flex-1">
+      <!-- Wave Height -->
+      <div class="metric-card cursor-pointer" onclick="flipCard(this)">
+        <div class="metric-card-inner bg-surface rounded-card shadow-soft p-4 h-40">
+          <div class="metric-card-front flex flex-col justify-between h-full">
+            <div class="flex items-center gap-2">
+              <div class="w-9 h-9 rounded-xl bg-accent/10 flex items-center justify-center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2.5" stroke-linecap="round"><path d="M2 12c2-3 4-4 6-4s4 2 6 4 4 4 6 4"/><path d="M2 18c2-3 4-4 6-4s4 2 6 4 4 4 6 4"/></svg>
+              </div>
+              <span class="text-xs font-body font-semibold text-muted">Altura</span>
+            </div>
+            <div>
+              <span class="font-heading font-extrabold text-3xl text-deep">1.2</span>
+              <span class="text-muted font-body text-sm ml-1">m</span>
+            </div>
+            <div class="w-full h-2 bg-background rounded-full overflow-hidden">
+              <div class="h-full bg-accent rounded-full" style="width:55%"></div>
+            </div>
+          </div>
+          <div class="metric-card-back bg-surface rounded-card p-4 flex flex-col items-center justify-center text-center">
+            <span class="text-sm font-body text-deep leading-relaxed">As ondas estão na altura do peito — ideal para manobras!</span>
+            <span class="text-xs text-muted mt-2 font-body">Toque para voltar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wind -->
+      <div class="metric-card cursor-pointer" onclick="flipCard(this)">
+        <div class="metric-card-inner bg-surface rounded-card shadow-soft p-4 h-40">
+          <div class="metric-card-front flex flex-col justify-between h-full">
+            <div class="flex items-center gap-2">
+              <div class="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4A261" stroke-width="2.5" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1111 8H2"/><path d="M12.59 19.41A2 2 0 1014 16H2"/><path d="M17.73 7.73A2.5 2.5 0 1119.5 12H2"/></svg>
+              </div>
+              <span class="text-xs font-body font-semibold text-muted">Vento</span>
+            </div>
+            <div>
+              <span class="font-heading font-extrabold text-3xl text-deep">12</span>
+              <span class="text-muted font-body text-sm ml-1">km/h</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="text-xs font-body font-semibold text-accent">Terral</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2.5" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </div>
+          </div>
+          <div class="metric-card-back bg-surface rounded-card p-4 flex flex-col items-center justify-center text-center">
+            <span class="text-sm font-body text-deep leading-relaxed">Vento soprando da terra para o mar — alisa a face da onda!</span>
+            <span class="text-xs text-muted mt-2 font-body">Toque para voltar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Swell -->
+      <div class="metric-card cursor-pointer" onclick="flipCard(this)">
+        <div class="metric-card-inner bg-surface rounded-card shadow-soft p-4 h-40">
+          <div class="metric-card-front flex flex-col justify-between h-full">
+            <div class="flex items-center gap-2">
+              <div class="w-9 h-9 rounded-xl bg-deep/10 flex items-center justify-center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+              </div>
+              <span class="text-xs font-body font-semibold text-muted">Ondulação</span>
+            </div>
+            <div>
+              <span class="font-heading font-extrabold text-3xl text-deep">11</span>
+              <span class="text-muted font-body text-sm ml-1">s</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="text-xs font-body font-semibold text-primary">SW 210°</span>
+              <button onclick="event.stopPropagation(); openEducational('swell')" class="w-5 h-5 rounded-full bg-muted/20 flex items-center justify-center">
+                <span class="text-[10px] font-heading font-bold text-muted">?</span>
+              </button>
+            </div>
+          </div>
+          <div class="metric-card-back bg-surface rounded-card p-4 flex flex-col items-center justify-center text-center">
+            <span class="text-sm font-body text-deep leading-relaxed">Período de 11s com ondulação de sudoeste — energia consistente!</span>
+            <span class="text-xs text-muted mt-2 font-body">Toque para voltar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tide -->
+      <div class="metric-card cursor-pointer" onclick="flipCard(this)">
+        <div class="metric-card-inner bg-surface rounded-card shadow-soft p-4 h-40">
+          <div class="metric-card-front flex flex-col justify-between h-full">
+            <div class="flex items-center gap-2">
+              <div class="w-9 h-9 rounded-xl bg-muted/15 flex items-center justify-center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2.5" stroke-linecap="round"><path d="M2 6c3 0 4 4 7 4s4-4 7-4 4 4 7 4"/><path d="M2 14c3 0 4 4 7 4s4-4 7-4 4 4 7 4"/></svg>
+              </div>
+              <span class="text-xs font-body font-semibold text-muted">Maré</span>
+            </div>
+            <div>
+              <span class="font-heading font-extrabold text-3xl text-deep">0.8</span>
+              <span class="text-muted font-body text-sm ml-1">m</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+              <span class="text-xs font-body font-semibold text-muted">Baixando</span>
+            </div>
+          </div>
+          <div class="metric-card-back bg-surface rounded-card p-4 flex flex-col items-center justify-center text-center">
+            <span class="text-sm font-body text-deep leading-relaxed">Maré baixando suavemente — bancadas ficam mais definidas.</span>
+            <span class="text-xs text-muted mt-2 font-body">Toque para voltar</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick action: See spot details -->
+    <div class="px-6 pb-4">
+      <button onclick="showScreen('screen-details')" class="w-full h-14 bg-deep rounded-button text-surface font-heading font-bold text-base flex items-center justify-center gap-2 shadow-soft active:scale-[0.98] transition-transform">
+        Ver Detalhes do Pico
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+
+    <!-- Bottom Nav -->
+    <nav class="sticky bottom-0 bg-surface/95 backdrop-blur-md border-t border-background px-6 py-3 flex items-center justify-around">
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-dashboard')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#F4A261" stroke="#F4A261" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+        <span class="text-[11px] font-body font-semibold text-primary">Início</span>
+      </button>
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-saved')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+        <span class="text-[11px] font-body font-semibold text-muted">Salvos</span>
+      </button>
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-services')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2.5" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span class="text-[11px] font-body font-semibold text-muted">Serviços</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== SCREEN 2: DATE COMPARISON ==================== -->
+  <div id="screen-compare" class="screen">
+    <!-- Header -->
+    <div class="px-6 pt-5 pb-3 flex items-center gap-3">
+      <button onclick="showScreen('screen-dashboard')" class="w-10 h-10 rounded-full bg-surface shadow-soft flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2.5" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <h1 class="font-heading font-extrabold text-xl text-deep">Comparar Dias</h1>
+    </div>
+
+    <!-- Date pickers -->
+    <div class="px-6 flex gap-3 mb-5">
+      <button class="flex-1 h-12 bg-accent/10 border-2 border-accent rounded-button flex items-center justify-center gap-2 font-heading font-bold text-sm text-accent">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Sáb, 22 Mar
+      </button>
+      <span class="flex items-center text-muted font-heading font-bold text-sm">vs</span>
+      <button class="flex-1 h-12 bg-primary/10 border-2 border-primary rounded-button flex items-center justify-center gap-2 font-heading font-bold text-sm text-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Dom, 23 Mar
+      </button>
+    </div>
+
+    <!-- Winner banner -->
+    <div class="mx-6 mb-5 bg-accent/10 rounded-card p-4 flex items-center gap-3 animate-fade-in">
+      <div class="w-12 h-12 bg-accent rounded-2xl flex items-center justify-center shrink-0">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+      </div>
+      <div>
+        <p class="font-heading font-extrabold text-base text-deep">Sábado é a melhor aposta!</p>
+        <p class="font-body text-sm text-muted">Pontuação 72 vs 58 — ventos melhores</p>
+      </div>
+    </div>
+
+    <!-- Comparison metrics -->
+    <div class="px-6 flex-1 space-y-4 pb-6">
+      <!-- Surf Score -->
+      <div class="bg-surface rounded-card shadow-soft p-5">
+        <p class="font-heading font-bold text-sm text-muted mb-3">Pontuação de Surf</p>
+        <div class="space-y-3">
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-xs font-body font-semibold text-accent">Sáb 22</span>
+              <span class="font-heading font-extrabold text-sm text-deep">72</span>
+            </div>
+            <div class="w-full h-3 bg-background rounded-button overflow-hidden">
+              <div class="compare-bar h-full bg-accent rounded-button" style="width:72%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-xs font-body font-semibold text-primary">Dom 23</span>
+              <span class="font-heading font-extrabold text-sm text-deep">58</span>
+            </div>
+            <div class="w-full h-3 bg-background rounded-button overflow-hidden">
+              <div class="compare-bar h-full bg-primary rounded-button" style="width:58%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wave Height -->
+      <div class="bg-surface rounded-card shadow-soft p-5 cursor-pointer" onclick="this.querySelector('.compare-detail').classList.toggle('hidden')">
+        <p class="font-heading font-bold text-sm text-muted mb-3">Altura da Onda</p>
+        <div class="flex items-end gap-4">
+          <div class="flex-1 text-center">
+            <span class="font-heading font-extrabold text-2xl text-accent">1.2m</span>
+            <p class="text-xs text-muted font-body mt-1">Sáb 22</p>
+          </div>
+          <div class="text-muted font-heading font-bold text-lg">vs</div>
+          <div class="flex-1 text-center">
+            <span class="font-heading font-extrabold text-2xl text-primary">0.9m</span>
+            <p class="text-xs text-muted font-body mt-1">Dom 23</p>
+          </div>
+        </div>
+        <div class="compare-detail hidden mt-3 pt-3 border-t border-background">
+          <p class="text-sm font-body text-deep text-center">Sábado terá ondas maiores e mais consistentes, ideais para intermediários.</p>
+        </div>
+      </div>
+
+      <!-- Wind -->
+      <div class="bg-surface rounded-card shadow-soft p-5 cursor-pointer" onclick="this.querySelector('.compare-detail').classList.toggle('hidden')">
+        <p class="font-heading font-bold text-sm text-muted mb-3">Vento</p>
+        <div class="flex items-end gap-4">
+          <div class="flex-1 text-center">
+            <span class="font-heading font-extrabold text-2xl text-accent">12km/h</span>
+            <p class="text-xs text-accent font-body font-semibold mt-1">Terral</p>
+          </div>
+          <div class="text-muted font-heading font-bold text-lg">vs</div>
+          <div class="flex-1 text-center">
+            <span class="font-heading font-extrabold text-2xl text-primary">18km/h</span>
+            <p class="text-xs text-alert font-body font-semibold mt-1">Maral</p>
+          </div>
+        </div>
+        <div class="compare-detail hidden mt-3 pt-3 border-t border-background">
+          <p class="text-sm font-body text-deep text-center">Domingo terá ventos mais fortes do mar, deixando o mar mais mexido que Sábado.</p>
+        </div>
+      </div>
+
+      <!-- Period -->
+      <div class="bg-surface rounded-card shadow-soft p-5 cursor-pointer" onclick="this.querySelector('.compare-detail').classList.toggle('hidden')">
+        <p class="font-heading font-bold text-sm text-muted mb-3">Período</p>
+        <div class="flex items-end gap-4">
+          <div class="flex-1 text-center">
+            <span class="font-heading font-extrabold text-2xl text-accent">11s</span>
+            <p class="text-xs text-muted font-body mt-1">Sáb 22</p>
+          </div>
+          <div class="text-muted font-heading font-bold text-lg">vs</div>
+          <div class="flex-1 text-center">
+            <span class="font-heading font-extrabold text-2xl text-primary">9s</span>
+            <p class="text-xs text-muted font-body mt-1">Dom 23</p>
+          </div>
+        </div>
+        <div class="compare-detail hidden mt-3 pt-3 border-t border-background">
+          <p class="text-sm font-body text-deep text-center">Período mais longo no sábado traz ondas com mais energia e força.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 3: SPOT DETAILS ==================== -->
+  <div id="screen-details" class="screen">
+    <!-- Header -->
+    <div class="px-6 pt-5 pb-3 flex items-center gap-3">
+      <button onclick="showScreen('screen-dashboard')" class="w-10 h-10 rounded-full bg-surface shadow-soft flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2.5" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div>
+        <h1 class="font-heading font-extrabold text-xl text-deep">Praia do Rosa</h1>
+        <p class="font-body text-xs text-muted">Hoje — Sáb, 22 de Março</p>
+      </div>
+    </div>
+
+    <!-- Condition Tags -->
+    <div class="px-6 flex gap-2 mb-4">
+      <span class="px-3 py-1.5 rounded-button bg-accent text-surface text-xs font-heading font-bold">Lisinho (Glass)</span>
+      <span class="px-3 py-1.5 rounded-button bg-accent/15 text-accent text-xs font-heading font-bold">Intermediário</span>
+      <span class="px-3 py-1.5 rounded-button bg-primary/15 text-primary text-xs font-heading font-bold">SW 210°</span>
+    </div>
+
+    <!-- Hourly Chart -->
+    <div class="px-6 mb-4">
+      <div class="flex items-center justify-between mb-3">
+        <p class="font-heading font-bold text-base text-deep">Previsão por Hora</p>
+        <button onclick="openEducational('hourly')" class="w-6 h-6 rounded-full bg-muted/20 flex items-center justify-center">
+          <span class="text-xs font-heading font-bold text-muted">?</span>
+        </button>
+      </div>
+      <div class="bg-surface rounded-card shadow-soft p-4 overflow-x-auto hide-scrollbar snap-x">
+        <div class="flex gap-3 min-w-max h-64 items-end pb-8 relative">
+          <!-- Y-axis labels -->
+          <div class="absolute left-0 top-0 bottom-8 flex flex-col justify-between text-[10px] text-muted font-body w-6">
+            <span>2m</span><span>1.5</span><span>1m</span><span>0.5</span><span>0</span>
+          </div>
+          <!-- Bars -->
+          <div class="ml-8 flex gap-3 items-end h-full">
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-accent/30" style="height:30%"></div>
+              <span class="text-[10px] text-muted font-body">6h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-accent/50" style="height:40%"></div>
+              <span class="text-[10px] text-muted font-body">7h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-accent/70" style="height:55%"></div>
+              <span class="text-[10px] text-muted font-body">8h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-accent" style="height:70%"></div>
+              <span class="text-[10px] text-deep font-body font-bold">9h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-accent" style="height:75%"></div>
+              <span class="text-[10px] text-deep font-body font-bold">10h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-accent" style="height:72%"></div>
+              <span class="text-[10px] text-muted font-body">11h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-primary/80" style="height:65%"></div>
+              <span class="text-[10px] text-muted font-body">12h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-primary/70" style="height:58%"></div>
+              <span class="text-[10px] text-muted font-body">13h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-primary/60" style="height:50%"></div>
+              <span class="text-[10px] text-muted font-body">14h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-primary/50" style="height:45%"></div>
+              <span class="text-[10px] text-muted font-body">15h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-alert/40" style="height:55%"></div>
+              <span class="text-[10px] text-muted font-body">16h</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-4 rounded-lg bg-alert/30" style="height:40%"></div>
+              <span class="text-[10px] text-muted font-body">17h</span>
+            </div>
+          </div>
+        </div>
+        <!-- Legend -->
+        <div class="flex justify-center gap-4 mt-2">
+          <div class="flex items-center gap-1"><div class="w-3 h-3 rounded-full bg-accent"></div><span class="text-[10px] text-muted font-body">Terral</span></div>
+          <div class="flex items-center gap-1"><div class="w-3 h-3 rounded-full bg-primary"></div><span class="text-[10px] text-muted font-body">Lateral</span></div>
+          <div class="flex items-center gap-1"><div class="w-3 h-3 rounded-full bg-alert"></div><span class="text-[10px] text-muted font-body">Maral</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detailed Metrics -->
+    <div class="px-6 space-y-3 pb-6">
+      <p class="font-heading font-bold text-base text-deep">Métricas Detalhadas</p>
+
+      <!-- Swell detail -->
+      <div class="bg-surface rounded-card shadow-soft p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="font-heading font-bold text-sm text-deep">Ondulação Principal</span>
+            <button onclick="openEducational('swell')" class="w-5 h-5 rounded-full bg-muted/20 flex items-center justify-center">
+              <span class="text-[10px] font-heading font-bold text-muted">?</span>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="text-center">
+            <p class="font-heading font-extrabold text-xl text-deep">1.2m</p>
+            <p class="text-[11px] text-muted font-body">Altura</p>
+          </div>
+          <div class="text-center">
+            <p class="font-heading font-extrabold text-xl text-deep">11s</p>
+            <p class="text-[11px] text-muted font-body">Período</p>
+          </div>
+          <div class="text-center">
+            <p class="font-heading font-extrabold text-xl text-deep">SW</p>
+            <p class="text-[11px] text-muted font-body">Direção</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tide detail -->
+      <div class="bg-surface rounded-card shadow-soft p-4">
+        <p class="font-heading font-bold text-sm text-deep mb-3">Maré de Hoje</p>
+        <div class="flex items-center justify-between">
+          <div class="text-center flex-1">
+            <p class="font-heading font-extrabold text-lg text-accent">0.3m</p>
+            <p class="text-[11px] text-muted font-body">Baixa 05:42</p>
+          </div>
+          <div class="text-center flex-1">
+            <p class="font-heading font-extrabold text-lg text-deep">1.4m</p>
+            <p class="text-[11px] text-muted font-body">Alta 11:58</p>
+          </div>
+          <div class="text-center flex-1">
+            <p class="font-heading font-extrabold text-lg text-accent">0.2m</p>
+            <p class="text-[11px] text-muted font-body">Baixa 18:15</p>
+          </div>
+        </div>
+        <!-- Mini tide curve -->
+        <div class="mt-3">
+          <svg class="w-full h-12" viewBox="0 0 300 50" fill="none">
+            <path d="M0 40 Q75 5, 150 25 Q225 45, 300 10" stroke="#8AB1C6" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <circle cx="0" cy="40" r="4" fill="#2A9D8F"/>
+            <circle cx="150" cy="25" r="4" fill="#264653"/>
+            <circle cx="300" cy="10" r="4" fill="#2A9D8F"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Water temp -->
+      <div class="bg-surface rounded-card shadow-soft p-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2.5" stroke-linecap="round"><path d="M14 14.76V3.5a2.5 2.5 0 00-5 0v11.26a4.5 4.5 0 105 0z"/></svg>
+          </div>
+          <div>
+            <p class="font-heading font-bold text-sm text-deep">Temp. da Água</p>
+            <p class="text-xs text-muted font-body">Agradável para borrachinha fina</p>
+          </div>
+        </div>
+        <span class="font-heading font-extrabold text-2xl text-accent">22°C</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 4: SAVED SPOTS ==================== -->
+  <div id="screen-saved" class="screen">
+    <!-- Header -->
+    <div class="px-6 pt-5 pb-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <button onclick="showScreen('screen-dashboard')" class="w-10 h-10 rounded-full bg-surface shadow-soft flex items-center justify-center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2.5" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <h1 class="font-heading font-extrabold text-xl text-deep">Picos Salvos</h1>
+      </div>
+    </div>
+
+    <!-- Spots list -->
+    <div class="px-6 flex-1 space-y-3 pb-24">
+      <!-- Spot 1 -->
+      <div class="swipe-container rounded-card overflow-hidden">
+        <div class="swipe-action w-20 bg-alert flex items-center justify-center rounded-r-card">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        </div>
+        <div class="swipe-content bg-surface rounded-card shadow-soft p-4 flex items-center gap-4 cursor-pointer" onclick="showScreen('screen-details')">
+          <div class="flex-1">
+            <p class="font-heading font-bold text-base text-deep">Praia do Rosa</p>
+            <p class="text-xs text-muted font-body">Santa Catarina</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <!-- Mini sparkline -->
+            <svg class="w-20 h-10" viewBox="0 0 80 40" fill="none">
+              <path d="M0 30 Q10 20, 20 25 Q30 10, 40 15 Q50 5, 60 12 Q70 8, 80 10" stroke="#2A9D8F" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>
+            <div class="w-3 h-3 rounded-full bg-accent"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spot 2 -->
+      <div class="swipe-container rounded-card overflow-hidden">
+        <div class="swipe-action w-20 bg-alert flex items-center justify-center rounded-r-card">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        </div>
+        <div class="swipe-content bg-surface rounded-card shadow-soft p-4 flex items-center gap-4 cursor-pointer" onclick="showScreen('screen-details')">
+          <div class="flex-1">
+            <p class="font-heading font-bold text-base text-deep">Joaquina</p>
+            <p class="text-xs text-muted font-body">Florianópolis, SC</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <svg class="w-20 h-10" viewBox="0 0 80 40" fill="none">
+              <path d="M0 25 Q10 30, 20 20 Q30 35, 40 28 Q50 20, 60 22 Q70 30, 80 25" stroke="#F4A261" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>
+            <div class="w-3 h-3 rounded-full bg-primary"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spot 3 -->
+      <div class="swipe-container rounded-card overflow-hidden">
+        <div class="swipe-action w-20 bg-alert flex items-center justify-center rounded-r-card">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        </div>
+        <div class="swipe-content bg-surface rounded-card shadow-soft p-4 flex items-center gap-4 cursor-pointer" onclick="showScreen('screen-details')">
+          <div class="flex-1">
+            <p class="font-heading font-bold text-base text-deep">Maresias</p>
+            <p class="text-xs text-muted font-body">São Sebastião, SP</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <svg class="w-20 h-10" viewBox="0 0 80 40" fill="none">
+              <path d="M0 35 Q10 32, 20 30 Q30 28, 40 25 Q50 30, 60 28 Q70 32, 80 35" stroke="#8AB1C6" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>
+            <div class="w-3 h-3 rounded-full bg-muted"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spot 4 -->
+      <div class="swipe-container rounded-card overflow-hidden">
+        <div class="swipe-action w-20 bg-alert flex items-center justify-center rounded-r-card">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        </div>
+        <div class="swipe-content bg-surface rounded-card shadow-soft p-4 flex items-center gap-4 cursor-pointer" onclick="showScreen('screen-details')">
+          <div class="flex-1">
+            <p class="font-heading font-bold text-base text-deep">Itamambuca</p>
+            <p class="text-xs text-muted font-body">Ubatuba, SP</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <svg class="w-20 h-10" viewBox="0 0 80 40" fill="none">
+              <path d="M0 20 Q10 10, 20 15 Q30 5, 40 8 Q50 15, 60 10 Q70 5, 80 8" stroke="#2A9D8F" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>
+            <div class="w-3 h-3 rounded-full bg-accent"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FAB -->
+    <button onclick="openBottomSheet('spot-picker')" class="fixed bottom-24 right-6 w-16 h-16 bg-primary rounded-full shadow-lifted flex items-center justify-center active:scale-95 transition-transform z-30">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <!-- Bottom Nav -->
+    <nav class="sticky bottom-0 bg-surface/95 backdrop-blur-md border-t border-background px-6 py-3 flex items-center justify-around">
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-dashboard')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+        <span class="text-[11px] font-body font-semibold text-muted">Início</span>
+      </button>
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-saved')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#F4A261" stroke="#F4A261" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+        <span class="text-[11px] font-body font-semibold text-primary">Salvos</span>
+      </button>
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-services')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2.5" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span class="text-[11px] font-body font-semibold text-muted">Serviços</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== SCREEN 5: SERVICES DIRECTORY ==================== -->
+  <div id="screen-services" class="screen">
+    <!-- Header -->
+    <div class="px-6 pt-5 pb-3">
+      <h1 class="font-heading font-extrabold text-2xl text-deep mb-4">Serviços</h1>
+      <div class="relative">
+        <input type="text" placeholder="Buscar serviços..." class="w-full h-12 bg-surface shadow-soft rounded-button pl-12 pr-4 text-sm font-body text-deep placeholder:text-muted/60 outline-none focus:ring-2 focus:ring-primary/30" />
+        <svg class="absolute left-4 top-1/2 -translate-y-1/2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      </div>
+    </div>
+
+    <!-- Category: Learn -->
+    <div class="mt-4">
+      <div class="px-6 flex items-center gap-2 mb-3">
+        <span class="text-xl">🏄</span>
+        <p class="font-heading font-extrabold text-lg text-deep">Aprenda a Surfar</p>
+      </div>
+      <div class="pl-6 overflow-x-auto hide-scrollbar snap-x">
+        <div class="flex gap-3 pr-6">
+          <div onclick="showScreen('screen-service-detail')" class="shrink-0 w-36 bg-surface rounded-card shadow-soft overflow-hidden cursor-pointer active:scale-[0.97] transition-transform">
+            <div class="h-24 bg-gradient-to-br from-accent/20 to-accent/5 flex items-center justify-center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+            </div>
+            <div class="p-3">
+              <p class="font-heading font-bold text-sm text-deep leading-tight">Escola Onda Certa</p>
+              <div class="flex items-center gap-1 mt-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+                <span class="text-[11px] text-accent font-body font-semibold">4.9</span>
+              </div>
+            </div>
+          </div>
+
+          <div onclick="showScreen('screen-service-detail')" class="shrink-0 w-36 bg-surface rounded-card shadow-soft overflow-hidden cursor-pointer active:scale-[0.97] transition-transform">
+            <div class="h-24 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#F4A261" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <div class="p-3">
+              <p class="font-heading font-bold text-sm text-deep leading-tight">Prof. Marcelo</p>
+              <div class="flex items-center gap-1 mt-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+                <span class="text-[11px] text-accent font-body font-semibold">4.7</span>
+              </div>
+            </div>
+          </div>
+
+          <div onclick="showScreen('screen-service-detail')" class="shrink-0 w-36 bg-surface rounded-card shadow-soft overflow-hidden cursor-pointer active:scale-[0.97] transition-transform">
+            <div class="h-24 bg-gradient-to-br from-deep/15 to-deep/5 flex items-center justify-center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+            </div>
+            <div class="p-3">
+              <p class="font-heading font-bold text-sm text-deep leading-tight">Surf Camp Rosa</p>
+              <div class="flex items-center gap-1 mt-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+                <span class="text-[11px] text-accent font-body font-semibold">4.8</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category: Rentals -->
+    <div class="mt-6">
+      <div class="px-6 flex items-center gap-2 mb-3">
+        <span class="text-xl">🏪</span>
+        <p class="font-heading font-extrabold text-lg text-deep">Aluguéis e Equipamentos</p>
+      </div>
+      <div class="pl-6 overflow-x-auto hide-scrollbar snap-x">
+        <div class="flex gap-3 pr-6">
+          <div onclick="showScreen('screen-service-detail')" class="shrink-0 w-36 bg-surface rounded-card shadow-soft overflow-hidden cursor-pointer active:scale-[0.97] transition-transform">
+            <div class="h-24 bg-gradient-to-br from-muted/20 to-muted/5 flex items-center justify-center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2" stroke-linecap="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            </div>
+            <div class="p-3">
+              <p class="font-heading font-bold text-sm text-deep leading-tight">Loja do Surf</p>
+              <div class="flex items-center gap-1 mt-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+                <span class="text-[11px] text-accent font-body font-semibold">4.6</span>
+              </div>
+            </div>
+          </div>
+
+          <div onclick="showScreen('screen-service-detail')" class="shrink-0 w-36 bg-surface rounded-card shadow-soft overflow-hidden cursor-pointer active:scale-[0.97] transition-transform">
+            <div class="h-24 bg-gradient-to-br from-accent/15 to-accent/5 flex items-center justify-center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2" stroke-linecap="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8l5 3-5 3z"/></svg>
+            </div>
+            <div class="p-3">
+              <p class="font-heading font-bold text-sm text-deep leading-tight">Aluga Prancha</p>
+              <div class="flex items-center gap-1 mt-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+                <span class="text-[11px] text-accent font-body font-semibold">4.5</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category: Photographers -->
+    <div class="mt-6 pb-6">
+      <div class="px-6 flex items-center gap-2 mb-3">
+        <span class="text-xl">📸</span>
+        <p class="font-heading font-extrabold text-lg text-deep">Registre o Momento</p>
+      </div>
+      <div class="pl-6 overflow-x-auto hide-scrollbar snap-x">
+        <div class="flex gap-3 pr-6">
+          <div onclick="showScreen('screen-service-detail')" class="shrink-0 w-36 bg-surface rounded-card shadow-soft overflow-hidden cursor-pointer active:scale-[0.97] transition-transform">
+            <div class="h-24 bg-gradient-to-br from-alert/15 to-alert/5 flex items-center justify-center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#E76F51" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <div class="p-3">
+              <p class="font-heading font-bold text-sm text-deep leading-tight">Foto Wave</p>
+              <div class="flex items-center gap-1 mt-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+                <span class="text-[11px] text-accent font-body font-semibold">5.0</span>
+              </div>
+            </div>
+          </div>
+
+          <div onclick="showScreen('screen-service-detail')" class="shrink-0 w-36 bg-surface rounded-card shadow-soft overflow-hidden cursor-pointer active:scale-[0.97] transition-transform">
+            <div class="h-24 bg-gradient-to-br from-primary/15 to-primary/5 flex items-center justify-center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#F4A261" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <div class="p-3">
+              <p class="font-heading font-bold text-sm text-deep leading-tight">Drone Surf SC</p>
+              <div class="flex items-center gap-1 mt-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+                <span class="text-[11px] text-accent font-body font-semibold">4.9</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Nav -->
+    <nav class="sticky bottom-0 bg-surface/95 backdrop-blur-md border-t border-background px-6 py-3 flex items-center justify-around">
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-dashboard')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+        <span class="text-[11px] font-body font-semibold text-muted">Início</span>
+      </button>
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-saved')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+        <span class="text-[11px] font-body font-semibold text-muted">Salvos</span>
+      </button>
+      <button class="flex flex-col items-center gap-1" onclick="showScreen('screen-services')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#F4A261" stroke="#F4A261" stroke-width="2.5" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span class="text-[11px] font-body font-semibold text-primary">Serviços</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== SCREEN 6: SERVICE DETAIL ==================== -->
+  <div id="screen-service-detail" class="screen">
+    <!-- Hero Image -->
+    <div class="relative h-72">
+      <div class="absolute inset-0 bg-gradient-to-br from-accent/30 via-accent/10 to-primary/20 flex items-center justify-center">
+        <!-- Illustration: surfboard + waves -->
+        <svg width="120" height="120" viewBox="0 0 120 120" fill="none">
+          <ellipse cx="60" cy="95" rx="50" ry="8" fill="#8AB1C6" opacity="0.2"/>
+          <path d="M60 15 C55 15, 45 25, 45 55 C45 85, 55 105, 60 105 C65 105, 75 85, 75 55 C75 25, 65 15, 60 15Z" fill="#2A9D8F" opacity="0.6" stroke="#264653" stroke-width="1.5"/>
+          <path d="M60 25 C58 25, 52 35, 52 55 C52 75, 58 90, 60 90" fill="#FDFBF7" opacity="0.3"/>
+          <path d="M20 75 Q40 65, 60 70 Q80 75, 100 68" stroke="#8AB1C6" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <path d="M15 82 Q35 72, 55 78 Q75 84, 105 75" stroke="#8AB1C6" stroke-width="1.5" fill="none" opacity="0.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="absolute bottom-0 left-0 right-0 h-24 hero-gradient"></div>
+      <button onclick="showScreen('screen-services')" class="absolute top-5 left-5 w-10 h-10 rounded-full bg-surface/90 backdrop-blur-sm shadow-soft flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2.5" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+    </div>
+
+    <!-- Profile header overlapping hero -->
+    <div class="px-6 -mt-10 relative z-10">
+      <div class="flex items-end gap-4 mb-4">
+        <div class="w-20 h-20 rounded-2xl bg-surface shadow-lifted flex items-center justify-center shrink-0 border-4 border-background">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+        </div>
+        <div class="pb-1">
+          <h1 class="font-heading font-extrabold text-xl text-deep">Escola Onda Certa</h1>
+          <span class="px-3 py-1 rounded-button bg-accent/15 text-accent text-xs font-heading font-bold">Instrutor</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="px-6 flex-1 pb-28">
+      <!-- Tags -->
+      <div class="flex flex-wrap gap-2 mb-5">
+        <span class="px-3 py-1.5 rounded-button bg-background text-deep text-xs font-body font-semibold">Amigável para Iniciantes</span>
+        <span class="px-3 py-1.5 rounded-button bg-background text-deep text-xs font-body font-semibold">Roupa Inclusa</span>
+        <span class="px-3 py-1.5 rounded-button bg-background text-deep text-xs font-body font-semibold">Prancha Inclusa</span>
+        <span class="px-3 py-1.5 rounded-button bg-background text-deep text-xs font-body font-semibold">Grupos Pequenos</span>
+      </div>
+
+      <!-- Rating -->
+      <div class="flex items-center gap-2 mb-5">
+        <div class="flex gap-0.5">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#2A9D8F" stroke="#2A9D8F" stroke-width="1"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+        </div>
+        <span class="font-heading font-bold text-sm text-accent">4.9</span>
+        <span class="text-xs text-muted font-body">(127 avaliações)</span>
+      </div>
+
+      <!-- About -->
+      <div class="mb-5">
+        <p class="font-heading font-bold text-base text-deep mb-2">Sobre</p>
+        <p class="font-body text-sm text-deep leading-relaxed">
+          A Escola Onda Certa é referência em aulas de surf na Praia do Rosa há mais de 10 anos.
+          Nossos instrutores são certificados e apaixonados por ensinar. Trabalhamos com grupos pequenos
+          (máximo 4 alunos) para garantir atenção individualizada. Todo equipamento incluso — é só chegar e surfar!
+        </p>
+      </div>
+
+      <!-- Info cards -->
+      <div class="space-y-3">
+        <div class="bg-surface rounded-card shadow-soft p-4 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2.5" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          </div>
+          <div>
+            <p class="font-body font-semibold text-sm text-deep">Praia do Rosa, SC</p>
+            <p class="text-xs text-muted font-body">A 200m do acesso principal</p>
+          </div>
+        </div>
+        <div class="bg-surface rounded-card shadow-soft p-4 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4A261" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          </div>
+          <div>
+            <p class="font-body font-semibold text-sm text-deep">Horários</p>
+            <p class="text-xs text-muted font-body">Seg-Sáb, 7h às 17h</p>
+          </div>
+        </div>
+        <div class="bg-surface rounded-card shadow-soft p-4 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-deep/10 flex items-center justify-center shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#264653" stroke-width="2.5" stroke-linecap="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><path d="M12 19v4M8 23h8"/></svg>
+          </div>
+          <div>
+            <p class="font-body font-semibold text-sm text-deep">Idiomas</p>
+            <p class="text-xs text-muted font-body">Português, Inglês, Espanhol</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fixed CTA -->
+    <div class="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-surface/95 backdrop-blur-md border-t border-background px-6 py-4 z-30">
+      <button class="w-full h-14 bg-primary rounded-button text-surface font-heading font-bold text-base flex items-center justify-center gap-2 shadow-soft active:scale-[0.98] transition-transform">
+        Agendar uma Aula
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ==================== OVERLAYS ==================== -->
+
+  <!-- Overlay backdrop -->
+  <div id="overlay-backdrop" class="overlay fixed inset-0 z-40" onclick="closeAllSheets()"></div>
+
+  <!-- Educational Popover -->
+  <div id="educational-sheet" class="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto z-50 translate-y-full transition-transform duration-300" style="transform: translateY(100%)">
+    <div class="bg-surface rounded-t-[32px] shadow-lifted px-6 pt-3 pb-8">
+      <!-- Handle -->
+      <div class="flex justify-center mb-4">
+        <div class="w-10 h-1 rounded-full bg-muted/40"></div>
+      </div>
+
+      <!-- Content -->
+      <div id="edu-content" class="text-center">
+        <!-- Dynamic content injected here -->
+      </div>
+
+      <button onclick="closeAllSheets()" class="w-full h-14 bg-primary rounded-button text-surface font-heading font-bold text-base mt-6 active:scale-[0.98] transition-transform">
+        Entendi!
+      </button>
+    </div>
+  </div>
+
+  <!-- Spot Picker Bottom Sheet -->
+  <div id="spot-picker-sheet" class="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto z-50" style="transform: translateY(100%); transition: transform 0.3s ease-out">
+    <div class="bg-surface rounded-t-[32px] shadow-lifted px-6 pt-3 pb-8 max-h-[70vh] overflow-y-auto">
+      <div class="flex justify-center mb-4">
+        <div class="w-10 h-1 rounded-full bg-muted/40"></div>
+      </div>
+      <h2 class="font-heading font-extrabold text-xl text-deep mb-4">Escolher Pico</h2>
+      <div class="relative mb-4">
+        <input type="text" placeholder="Buscar praia..." class="w-full h-12 bg-background rounded-button pl-12 pr-4 text-sm font-body text-deep placeholder:text-muted/60 outline-none focus:ring-2 focus:ring-primary/30" />
+        <svg class="absolute left-4 top-1/2 -translate-y-1/2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8AB1C6" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      </div>
+      <p class="text-xs font-body font-semibold text-muted mb-2 uppercase tracking-wide">Picos Próximos</p>
+      <div class="space-y-2">
+        <button onclick="selectSpot('Praia do Rosa')" class="w-full text-left p-3 rounded-xl hover:bg-background transition-colors flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full bg-accent"></div>
+          <div>
+            <p class="font-heading font-bold text-sm text-deep">Praia do Rosa</p>
+            <p class="text-xs text-muted font-body">2.3 km</p>
+          </div>
+        </button>
+        <button onclick="selectSpot('Joaquina')" class="w-full text-left p-3 rounded-xl hover:bg-background transition-colors flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full bg-primary"></div>
+          <div>
+            <p class="font-heading font-bold text-sm text-deep">Joaquina</p>
+            <p class="text-xs text-muted font-body">45 km</p>
+          </div>
+        </button>
+        <button onclick="selectSpot('Guarda do Embaú')" class="w-full text-left p-3 rounded-xl hover:bg-background transition-colors flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full bg-accent"></div>
+          <div>
+            <p class="font-heading font-bold text-sm text-deep">Guarda do Embaú</p>
+            <p class="text-xs text-muted font-body">28 km</p>
+          </div>
+        </button>
+        <button onclick="selectSpot('Maresias')" class="w-full text-left p-3 rounded-xl hover:bg-background transition-colors flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full bg-muted"></div>
+          <div>
+            <p class="font-heading font-bold text-sm text-deep">Maresias</p>
+            <p class="text-xs text-muted font-body">420 km</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Date Picker Bottom Sheet -->
+  <div id="date-picker-sheet" class="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto z-50" style="transform: translateY(100%); transition: transform 0.3s ease-out">
+    <div class="bg-surface rounded-t-[32px] shadow-lifted px-6 pt-3 pb-8">
+      <div class="flex justify-center mb-4">
+        <div class="w-10 h-1 rounded-full bg-muted/40"></div>
+      </div>
+      <h2 class="font-heading font-extrabold text-xl text-deep mb-4">Selecionar Data</h2>
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-2">
+        <button onclick="selectDate('Hoje')" class="shrink-0 px-5 py-3 rounded-card bg-accent text-surface font-heading font-bold text-sm shadow-soft">
+          <span class="block text-lg">22</span>
+          <span class="text-xs opacity-80">Sáb</span>
+        </button>
+        <button onclick="selectDate('Amanhã')" class="shrink-0 px-5 py-3 rounded-card bg-background text-deep font-heading font-bold text-sm">
+          <span class="block text-lg">23</span>
+          <span class="text-xs text-muted">Dom</span>
+        </button>
+        <button onclick="selectDate('Seg, 24')" class="shrink-0 px-5 py-3 rounded-card bg-background text-deep font-heading font-bold text-sm">
+          <span class="block text-lg">24</span>
+          <span class="text-xs text-muted">Seg</span>
+        </button>
+        <button onclick="selectDate('Ter, 25')" class="shrink-0 px-5 py-3 rounded-card bg-background text-deep font-heading font-bold text-sm">
+          <span class="block text-lg">25</span>
+          <span class="text-xs text-muted">Ter</span>
+        </button>
+        <button onclick="selectDate('Qua, 26')" class="shrink-0 px-5 py-3 rounded-card bg-background text-deep font-heading font-bold text-sm">
+          <span class="block text-lg">26</span>
+          <span class="text-xs text-muted">Qua</span>
+        </button>
+        <button onclick="selectDate('Qui, 27')" class="shrink-0 px-5 py-3 rounded-card bg-background text-deep font-heading font-bold text-sm">
+          <span class="block text-lg">27</span>
+          <span class="text-xs text-muted">Qui</span>
+        </button>
+        <button onclick="selectDate('Sex, 28')" class="shrink-0 px-5 py-3 rounded-card bg-background text-deep font-heading font-bold text-sm">
+          <span class="block text-lg">28</span>
+          <span class="text-xs text-muted">Sex</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== ILLUSTRATION MAPPING =====
+    const conditionIllustrations = {
+      flat:         { img: 'img/flat.svg',         label: 'Mar Flat — Sem ondas hoje',           color: 'muted',  position: 'center 65%' },
+      beginner:     { img: 'img/beginner.svg',     label: 'Bom para Iniciantes',                 color: 'accent', position: 'center 65%' },
+      intermediate: { img: 'img/intermediate.svg', label: 'Bom para Intermediários',             color: 'primary', position: 'center 65%' },
+      advanced:     { img: 'img/advanced.svg',     label: 'Apenas Avançados',                    color: 'primary', position: 'center 65%' },
+      dangerous:    { img: 'img/dangerous.svg',    label: 'Muito Perigoso — Não entre na água',  color: 'alert',  position: 'center 60%' },
+      storm:        { img: 'img/storm.svg',        label: 'Tempestade — Fique em casa!',         color: 'alert',  position: 'center 55%' },
+    };
+
+    const conditionColors = {
+      muted:   { bg: 'rgba(138,177,198,0.15)', text: '#8AB1C6', border: 'rgba(138,177,198,0.2)' },
+      accent:  { bg: 'rgba(42,157,143,0.15)',  text: '#2A9D8F', border: 'rgba(42,157,143,0.2)' },
+      primary: { bg: 'rgba(244,162,97,0.15)',  text: '#F4A261', border: 'rgba(244,162,97,0.2)' },
+      alert:   { bg: 'rgba(231,111,81,0.15)',  text: '#E76F51', border: 'rgba(231,111,81,0.2)' },
+    };
+
+    function setCondition(conditionKey) {
+      const cond = conditionIllustrations[conditionKey];
+      if (!cond) return;
+      const colors = conditionColors[cond.color];
+
+      // Update illustration
+      const heroImg = document.getElementById('hero-illustration');
+      heroImg.src = cond.img;
+      heroImg.style.objectPosition = cond.position;
+
+      // Update circle border glow
+      heroImg.parentElement.style.boxShadow = `0 12px 24px rgba(38, 70, 83, 0.12), 0 0 0 3px ${colors.border}`;
+
+      // Update condition label
+      const labelPill = document.getElementById('condition-pill');
+      labelPill.style.background = colors.bg;
+      const labelIcon = document.getElementById('condition-icon');
+      labelIcon.setAttribute('stroke', colors.text);
+      const labelText = document.getElementById('condition-label');
+      labelText.style.color = colors.text;
+      labelText.textContent = cond.label;
+    }
+
+    // ===== SCREEN NAVIGATION =====
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      window.scrollTo(0, 0);
+    }
+
+    // ===== CARD FLIP =====
+    function flipCard(card) {
+      card.classList.toggle('flipped');
+    }
+
+    // ===== BOTTOM SHEETS =====
+    function openBottomSheet(type) {
+      const backdrop = document.getElementById('overlay-backdrop');
+      backdrop.classList.add('active');
+
+      if (type === 'spot-picker') {
+        document.getElementById('spot-picker-sheet').style.transform = 'translateY(0)';
+      } else if (type === 'date-picker') {
+        document.getElementById('date-picker-sheet').style.transform = 'translateY(0)';
+      }
+    }
+
+    function closeAllSheets() {
+      document.getElementById('overlay-backdrop').classList.remove('active');
+      document.getElementById('spot-picker-sheet').style.transform = 'translateY(100%)';
+      document.getElementById('date-picker-sheet').style.transform = 'translateY(100%)';
+      document.getElementById('educational-sheet').style.transform = 'translateY(100%)';
+    }
+
+    // ===== SPOT PICKER =====
+    function selectSpot(name) {
+      document.getElementById('selected-spot-name').textContent = name;
+      closeAllSheets();
+    }
+
+    // ===== DATE PICKER =====
+    // Simulated conditions per day for demo
+    const dateConditions = {
+      'Hoje':    'intermediate',
+      'Amanhã':  'beginner',
+      'Ter':     'flat',
+      'Qua':     'advanced',
+      'Qui':     'storm',
+      'Sex':     'dangerous',
+      'Sáb':     'beginner',
+    };
+
+    function selectDate(label) {
+      document.getElementById('selected-date-label').textContent = label;
+      const condition = dateConditions[label] || 'intermediate';
+      setCondition(condition);
+      closeAllSheets();
+    }
+
+    // ===== EDUCATIONAL POPOVER =====
+    const eduContent = {
+      swell: {
+        title: 'Período da Ondulação',
+        icon: `<svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+          <path d="M5 55 Q20 25, 40 45 Q60 65, 75 35" stroke="#2A9D8F" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M5 60 Q20 30, 40 50 Q60 70, 75 40" stroke="#8AB1C6" stroke-width="2" fill="none" opacity="0.5" stroke-linecap="round"/>
+          <line x1="20" y1="25" x2="20" y2="55" stroke="#F4A261" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <line x1="60" y1="35" x2="60" y2="65" stroke="#F4A261" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <text x="35" y="20" font-family="Nunito" font-size="10" fill="#F4A261" font-weight="bold">Período</text>
+        </svg>`,
+        text: 'O período da ondulação é o tempo (em segundos) entre uma onda e outra. Quanto maior o número, mais energia as ondas carregam. Acima de 10 segundos já fica bem legal!'
+      },
+      hourly: {
+        title: 'Gráfico por Hora',
+        icon: `<svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+          <rect x="10" y="40" width="12" height="30" rx="6" fill="#2A9D8F" opacity="0.5"/>
+          <rect x="28" y="25" width="12" height="45" rx="6" fill="#2A9D8F" opacity="0.7"/>
+          <rect x="46" y="15" width="12" height="55" rx="6" fill="#2A9D8F"/>
+          <rect x="64" y="35" width="12" height="35" rx="6" fill="#F4A261" opacity="0.7"/>
+        </svg>`,
+        text: 'Cada barra mostra a altura da onda naquela hora. A cor indica o vento: verde é terral (bom!), laranja é lateral, e vermelho é maral (vento de frente).'
+      }
+    };
+
+    function openEducational(type) {
+      const data = eduContent[type];
+      if (!data) return;
+
+      const container = document.getElementById('edu-content');
+      container.innerHTML = `
+        <div class="flex justify-center mb-4">${data.icon}</div>
+        <h3 class="font-heading font-extrabold text-2xl text-deep mb-3">${data.title}</h3>
+        <p class="font-body text-base text-deep leading-relaxed max-w-xs mx-auto">${data.text}</p>
+      `;
+
+      document.getElementById('overlay-backdrop').classList.add('active');
+      document.getElementById('educational-sheet').style.transform = 'translateY(0)';
+    }
+
+    // ===== SWIPE TO DELETE =====
+    document.querySelectorAll('.swipe-content').forEach(el => {
+      let startX = 0;
+      let currentX = 0;
+
+      el.addEventListener('touchstart', (e) => {
+        startX = e.touches[0].clientX;
+      });
+
+      el.addEventListener('touchmove', (e) => {
+        currentX = e.touches[0].clientX;
+        const diff = startX - currentX;
+        if (diff > 0 && diff < 80) {
+          el.style.transform = `translateX(-${diff}px)`;
+        }
+      });
+
+      el.addEventListener('touchend', () => {
+        const diff = startX - currentX;
+        if (diff > 40) {
+          el.style.transform = 'translateX(-80px)';
+        } else {
+          el.style.transform = 'translateX(0)';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
